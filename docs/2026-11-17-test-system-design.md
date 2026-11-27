@@ -29,11 +29,11 @@
 ## 2. 测试分层
 
 ```text
-L0 单元与程序化 fixture（现有 40 库内 + 5 CLI 白盒 = 45 条直接单元断言）
-L1 性质与变异（变形律 / maps 截断与位翻转 / 分段枚举 / errno 通道边界）
-L2 受控黄金差分（tests/golden/ 自产文本与结构化记录；W2 建立）
+L0 单元与程序化 fixture（2026-11-27：66 条 = 库内 61 + CLI 5；P4 基线为 45 条）
+L1 性质与变异（变形律 / maps 截断与位翻转 / 分段枚举 / errno 通道边界；W2/W6 已建立扫描与性质测试）
+L2 受控黄金差分（maps 黄金语料 + errno×操作矩阵 + CLI 输出黄金；W2 已建立，语料内嵌无磁盘资产）
 L3 外部 oracle 差分（真实内核 ptrace/process_vm，仅 W5 裁决后本地可选，显式 SKIPPED）
-L4 CLI 场景 E2E（五子命令 + 0/1/2 退出码矩阵；W4 脚本化）
+L4 CLI 场景 E2E（五子命令 + 0/1/2 退出码矩阵；W4 已脚本化 `tools/smoke-cli.sh`，15/15）
 L5 元契约门禁（快照 / 错误簿记 12/12 / 引用实存性 / shim ABI 冻结 / 变异自检）
 R  真实样本本地 runner（仓库外 pid/设备 + 哈希登记 + 显式 SKIPPED）
 ```
@@ -66,7 +66,7 @@ R  真实样本本地 runner（仓库外 pid/设备 + 哈希登记 + 显式 SKIP
 
 | fixture 集 | provenance | 哈希/种子 | 消费方 |
 |---|---|---|---|
-| stub 模拟 pid（4242/4243/7001/7002/7003/999999） | `stub/ptrace_stub.c` 常量 | 程序化，无文件 | L0 + CLI |
+| stub 模拟 pid（4242/4243/4244/7001/7002/7003/999999） | `stub/ptrace_stub.c` 常量 | 程序化，无文件 | L0 + CLI |
 | maps 黄金文本（regular/空格路径/CRLF/排序/畸形） | 测试内嵌字面量（W2） | 程序化，无文件 | L0/L1/L2 |
 | errno/状态码矩阵 | `errno_map.mbt` 常量派生（W2） | 程序化，无文件 | L0/L2 |
 | CLI 输出快照 | 冒烟脚本内联期望（W4） | 程序化，无文件 | L4 |
@@ -123,6 +123,8 @@ builder 能力清单：maps 行（地址区间/perms 四字符/offset/dev/inode/
 
 C 行含防火墙（C2）与许可红线（C3）两行。
 
+**2026-11-27 现状刷新**（`现状(P4)` 列保留为 2026-11-17 基线）：F1/F4/F6/F8 的 L1/L2/L4 缺口已由 W2/W4 补齐；C1 的失败释放由 W3、无界输入由 W6 关闭；C4 的引用/索引漂移由 W1 关闭；F9/L3/R 仍待 W5 设备轮（SKIPPED，不计通过）。
+
 ### 6.2 错误变体触发簿记（12/12 强制）
 
 | 变体 | 触发 fixture（现状，2026-11-17） | 新增触发（待建） |
@@ -140,7 +142,7 @@ C 行含防火墙（C2）与许可红线（C3）两行。
 | `UnsupportedKernel` | ✓ stub pid 7002、`ENOSYS`/`/proc` 不可用分类 | 真实内核降级决策（W5） |
 | `SelinuxDenied` | ✓ stub pid 7001 | 真实 SELinux 探测（W5，未实测前不升级口径） |
 
-显式簿记 **12/12**（2026-11-17 实测，每变体至少一条直接变体名断言）；W3/W6 只增加触发语料，不新增变体。
+显式簿记 **12/12**（2026-11-17 实测，每变体至少一条直接变体名断言）；W3/W6 只增加触发语料，不新增变体。2026-11-27 状态：「截断扫描（W2）」「探测失败后释放（W3）」「行数上限（W6）」已落地并由 `moon test` 执行；表中标注 W5 的真实内核触发仍待设备轮（SKIPPED）。
 
 ### 6.3 恒等式断言（语义契约，全路径成立）
 
@@ -204,6 +206,8 @@ W5-A 已裁决：M5-1/2 仅登记为「源码已落地、未实测」，M5-3 保
 | 运行失败 | `attach 999999`、`maps 999999`、`read 4242 0x500000 4`、`write 4242 0x20000 41` | 1；错误行含变体分类；无写盘（本 CLI 不落盘） |
 | 失败后恢复 | 失败命令后再 `attach 4242` | 0；句柄表无泄漏 |
 
+脚本入口：`bash tools/smoke-cli.sh`（2026-11-27 实跑 15/15；stdout 逐字节、CRLF 归一后比较；缺失 native 产物时退出码 78 = SKIPPED，不计通过）。
+
 记录行/JSON 契约冻结口径：`attach pid=<n> state=<S>` / `detach pid=<n>` / `maps` 逐行 `<start>-<end> <perms> offset=<hex> dev=<dev> inode=<n> path=<p>` / `read … hex=…` / `write … bytes=<n> hex=…` / `step pid=<n> state=<S>`；变更即破坏。退出码矩阵 0=成功 / 1=`PtraceError` / 2=用法错误，逐例断言；脚本层 78 为 SKIPPED 独立口径。
 
 ## 8. L5 元契约门禁
@@ -227,6 +231,7 @@ moon test
 moon fmt --check
 moon info; git diff --exit-code -- pkg.generated.mbti cmd/main/pkg.generated.mbti
 bash tools/smoke-cli.sh
+bash tools/verify.sh
 ```
 
 Windows 下 moon 把进度写 stderr，以退出码与 `Total tests: N, passed: N` 判定；语句分隔用 `;` 而非 `&&`。
