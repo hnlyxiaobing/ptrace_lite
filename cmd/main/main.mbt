@@ -299,8 +299,8 @@ fn run_attach(pid : @ptrace_lite.Pid) -> Int32 {
       let state = t.state()
       let detached = detach_or_fail(t)
       if detached {
-        println("attach pid=\{pid} state=\{state_name(state)}")
-        println("detach pid=\{pid}")
+        println(format_attach(pid, state))
+        println(format_detach(pid))
         0
       } else {
         1
@@ -328,15 +328,9 @@ fn run_maps(pid : @ptrace_lite.Pid) -> Int32 {
           if !detached {
             1
           } else {
-            println("maps pid=\{pid} regions=\{rs.length()}")
+            println(format_maps_header(pid, rs.length()))
             for r in rs {
-              let path = match r.path {
-                Some(p) => p
-                None => ""
-              }
-              println(
-                "0x\{r.start.to_string(radix=16)}-0x\{r.end.to_string(radix=16)} \{protection_string(r.protection)} offset=0x\{r.offset.to_string(radix=16)} dev=\{r.device} inode=\{r.inode} path=\{path}",
-              )
+              println(format_maps_line(r))
             }
             0
           }
@@ -368,9 +362,7 @@ fn run_read(
           if !detached {
             1
           } else {
-            println(
-              "read pid=\{pid} address=0x\{address.to_string(radix=16)} length=\{bytes.length()} hex=\{bytes_hex(bytes)}",
-            )
+            println(format_read(pid, address, bytes))
             0
           }
       }
@@ -399,9 +391,7 @@ fn run_write(
       }
       let detached = detach_or_fail(t)
       if ok && detached {
-        println(
-          "write pid=\{pid} address=0x\{address.to_string(radix=16)} bytes=\{data.length()} hex=\{bytes_hex(data)}",
-        )
+        println(format_write(pid, address, data))
         0
       } else {
         1
@@ -428,7 +418,7 @@ fn run_step(pid : @ptrace_lite.Pid) -> Int32 {
       let state = t.state()
       let detached = detach_or_fail(t)
       if ok && detached {
-        println("step pid=\{pid} state=\{state_name(state)}")
+        println(format_step(pid, state))
         0
       } else {
         1

@@ -51,3 +51,57 @@ fn state_name(s : @ptrace_lite.TargetState) -> String {
     @ptrace_lite.TargetState::Failed => "Failed"
   }
 }
+
+///|
+/// 输出行格式化（纯函数，供 CLI 打印与黄金测试共用；格式冻结，变更即破坏契约）。
+fn format_attach(
+  pid : @ptrace_lite.Pid,
+  state : @ptrace_lite.TargetState,
+) -> String {
+  "attach pid=\{pid} state=\{state_name(state)}"
+}
+
+///|
+fn format_detach(pid : @ptrace_lite.Pid) -> String {
+  "detach pid=\{pid}"
+}
+
+///|
+fn format_maps_header(pid : @ptrace_lite.Pid, count : Int32) -> String {
+  "maps pid=\{pid} regions=\{count}"
+}
+
+///|
+fn format_maps_line(r : @ptrace_lite.MemoryRegion) -> String {
+  let path = match r.path {
+    Some(p) => p
+    None => ""
+  }
+  "0x\{r.start.to_string(radix=16)}-0x\{r.end.to_string(radix=16)} \{protection_string(r.protection)} offset=0x\{r.offset.to_string(radix=16)} dev=\{r.device} inode=\{r.inode} path=\{path}"
+}
+
+///|
+fn format_read(
+  pid : @ptrace_lite.Pid,
+  address : @ptrace_lite.Address,
+  bytes : Bytes,
+) -> String {
+  "read pid=\{pid} address=0x\{address.to_string(radix=16)} length=\{bytes.length()} hex=\{bytes_hex(bytes)}"
+}
+
+///|
+fn format_write(
+  pid : @ptrace_lite.Pid,
+  address : @ptrace_lite.Address,
+  data : Bytes,
+) -> String {
+  "write pid=\{pid} address=0x\{address.to_string(radix=16)} bytes=\{data.length()} hex=\{bytes_hex(data)}"
+}
+
+///|
+fn format_step(
+  pid : @ptrace_lite.Pid,
+  state : @ptrace_lite.TargetState,
+) -> String {
+  "step pid=\{pid} state=\{state_name(state)}"
+}
