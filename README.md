@@ -30,14 +30,14 @@
 
 **非目标**
 
-- **真实 `ptrace` / `process_vm` / `waitpid` 链路未实现、未编译、未运行**，不得表述为已跑通
+- **真实 `ptrace` / `process_vm` / `waitpid` 链路源码已实现**（`native/ptrace_real.c`，7 个 shim 符号），但**未在 Linux 编译、未实测**；默认构建仍使用桌面 stub，不得表述为已跑通
 - 不提供回调式插桩，不依赖 Frida
 
 ## 2. 关键设计决策（本仓库自足记录）
 
 - 选轻量路线作为 frida 的更小互斥备选；无回调设计，避免被钩线程执行 MoonBit 闭包。
 - 只缓存必要状态；`preferred_target = native`；`Target.state` 私有化以收紧公开面。
-- 真实转发层规格见 `native/README-REAL.md`：7 个 shim 符号与签名不变、公开 API/快照不变；跨页读写按 4 KiB 分段；`mprotect` 写入策略与 `waitpid` 细节、SELinux/`ptrace_scope`/W^X 降级决策全部 `[仍需实测]`，设备轮验证清单未执行。
+- 真实转发层规格见 `native/README-REAL.md`：7 个 shim 符号与签名不变、公开 API/快照不变；跨页读写按 4 KiB 分段。`native/ptrace_real.c` 已实现真实 `ptrace`/`process_vm`/`waitpid` 转发，但未在 Linux 编译、未实测；`mprotect` 写入策略与 `waitpid` 细节、SELinux/`ptrace_scope`/W^X 降级决策仍 `[仍需实测]`，设备轮验证清单未执行。
 
 ## 3. 公开 API 索引（逐条对应 `pkg.generated.mbti` 的全部 `pub` 声明；完整字段见快照）
 
@@ -69,7 +69,7 @@ pub trait MemoryView {
 
 ## 4. 依赖、平台与许可
 
-零第三方依赖（仅 `stub/ptrace_stub.c`）；`preferred_target = native`；Apache-2.0。
+零第三方依赖；默认构建仅使用 `stub/ptrace_stub.c`，真实转发源码 `native/ptrace_real.c` 为 opt-in；`preferred_target = native`；Apache-2.0。
 
 ## 5. 命令行与验证
 
@@ -81,5 +81,5 @@ pub trait MemoryView {
 ## 6. 风险与未决
 
 - E5：非 Windows 平台 + W^X / SELinux `untrusted_app` / `ptrace_scope` 的实际限制未实测。
-- 真实 libc 转发层：`native/ptrace_real.c` 源码已落地（W5-A M5-1/2），但**未在 Linux 主机编译、未实测**；M5-3 设备轮未配置。不得表述为已跑通。
+- 真实 libc 转发层：`native/ptrace_real.c` 源码已实现 W5-A M5-1/2 的 7 个 shim 符号，但**未在 Linux 主机编译、未实测**；M5-3 设备轮未配置。默认 stub 的 66/66 通过不代表真实链路通过。
 

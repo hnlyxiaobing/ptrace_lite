@@ -11,5 +11,5 @@
 - M5-2：`process_vm_readv/writev` 分段读写（4 KiB 分段由 MoonBit 侧 `plan_access` 负责）、
   `/proc/<pid>/maps` + `/proc/<pid>/task` 文本包已实现，snprintf 语义与 64 MiB 上界保留。
 - M5-3（Linux/Android 真机、SELinux/`ptrace_scope`/W^X、多线程停止语义）**未实测**：
-  按 `[仍需实测]` 登记；本文件在 2026-11-17 的 Windows/MSVC 主机未编译、未运行。
+  按 `[仍需实测]` 登记；截至 2026-11-27 仍未在 Linux 主机编译或运行。
 - 非目标不变：符号解析、inline hook、回调插桩、隐式 `mprotect`。

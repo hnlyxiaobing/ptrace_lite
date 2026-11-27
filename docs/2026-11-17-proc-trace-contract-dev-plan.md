@@ -1,13 +1,13 @@
 # ptrace_lite 进程控制契约开发文档
 
-> 建立：2026-11-17 ｜ 状态：W1/W2/W3/W4/W6 已交付（2026-11-27，66/66 + 冒烟 15/15）；W5 M5-3 待设备 ｜ 适用仓库：本仓库（独立自包含）
+> 建立：2026-11-17 ｜ 状态：W1/W2/W3/W4/W6 已交付（2026-11-27，默认 stub 66/66 + 冒烟 15/15）；W5-A 已裁决，M5-1/2 源码已实现，Linux 未编译/未实测，M5-3 待设备 ｜ 适用仓库：本仓库（独立自包含）
 > 配套文档：[2026-11-17-test-system-design.md](2026-11-17-test-system-design.md)（验收测试 ID `T-W*-*` 出自该文档）
-> 本文所有「现状」结论均为 2026-11-17 对本仓库源码的实测核对，非转述历史文档。
-> 五门禁 2026-11-17 实跑（开发前基线）：`moon check --deny-warn` 退出 0；`moon build` 退出 0（native 可执行文件产出）；`moon test` **49/49 通过、0 条 #skip**；`moon fmt --check` 退出 0；`moon info` 后 `git diff --exit-code -- pkg.generated.mbti cmd/main/pkg.generated.mbti` 退出 0（双快照零漂移）。工具链版本锁与 CI 断言一致，详见 CI 配置。
+> 本文 §0 的 B# 表以 2026-11-17 开发前核对为主，并对 API 面、计数口径与真实链路状态按 2026-11-27 核实结果刷新；测试计数保留原实测日期，当前结论以交付后状态为准。
+> 开发前五门禁基线（2026-11-17）：`moon check --deny-warn` 退出 0；`moon build` 退出 0（native 可执行文件产出）；`moon test` **49/49 通过、0 条 #skip**；`moon fmt --check` 退出 0；`moon info` 后 `git diff --exit-code -- pkg.generated.mbti cmd/main/pkg.generated.mbti` 退出 0（双快照零漂移）。工具链版本锁与 CI 断言一致，详见 CI 配置。
 >
 > 说明：本轮 P1 线索包含仓库外申报材料；其提交数、测试数与「后续」项一律按 P4 实测重核，本文只以「仓库外申报口径」泛称记录差异，不假定该材料在本仓库可访问、不回写。
 >
-> **裁决落地记录（2026-11-17，用户采纳推荐 A）**：W5-A 的 M5-1/M5-2 已落地为 `native/ptrace_real.c`（7 个 shim 同 ABI、真实 errno 通道 `-1000-errno`、`PTRACE_ATTACH/DETACH/SINGLESTEP`、`process_vm_readv/writev`、`/proc` 文本包）+ `tools/real-runner.sh` + `native/README-REAL.md`；默认 stub 构建与 49/49 测试不受影响。M5-3（Linux/Android 真机、SELinux/`ptrace_scope`/W^X、多线程停止）**未实测**，按 `[仍需实测]` 与显式 SKIPPED 登记；真实 C 文件在 2026-11-17 Windows/MSVC 主机未编译、未运行，不得表述为已跑通。
+> **裁决落地记录（2026-11-17，用户采纳推荐 A；2026-11-27 状态刷新）**：W5-A 的 M5-1/M5-2 已实现为 `native/ptrace_real.c`（7 个 shim 同 ABI、真实 errno 通道 `-1000-errno`、`PTRACE_ATTACH/DETACH/SINGLESTEP`、`process_vm_readv/writev`、`/proc` 文本包）+ `tools/real-runner.sh` + `native/README-REAL.md`。默认 stub 构建与当时 49/49 测试不受影响，2026-11-27 默认 stub 为 66/66。M5-3（Linux/Android 真机、SELinux/`ptrace_scope`/W^X、多线程停止）**未实测**；真实 C 文件未在 Linux 主机编译、未运行，不得表述为已跑通。源码零 `#skip`，但 `tools/real-runner.sh` 在真实产物/环境缺失时于脚本层报告 SKIPPED（退出码 78），两者不得混计。
 
 ## 0. 现状基线（实测核对，开发前必读）
 
@@ -21,20 +21,20 @@
 - F6 `PtraceError` 12 构造与双状态通道（stub 合成码 `-1..-999`、`-1000-errno` 真实通道预留）
 - F7 7 个包私有 `extern "C"` shim 与桌面 stub（`#borrow` 所有权标注、状态码协议）
 - F8 CLI 五个子命令与退出码 0/1/2 契约
-- F9 非目标边界：真实 `ptrace`/`process_vm`/`waitpid` 链路未实现、未编译、未运行；无回调插桩、无符号解析
+- F9 非目标边界：真实 `ptrace`/`process_vm`/`waitpid` 转发源码已实现（7 个 shim），但 Linux 未编译、未实测；默认构建仍为 stub，无回调插桩、无符号解析
 
-非目标清单：真实 libc 转发与设备实测（E5）、多线程 attach 逐线程停止、隐式 `mprotect` 写入、内核差异自动降级、回调式插桩、符号解析；本仓库只交付桌面 stub 可验证的 MoonBit 层契约与纯逻辑。
+非目标清单：Linux/Android 真机实测（E5）、多线程 attach 逐线程停止、隐式 `mprotect` 写入、内核差异自动降级、回调式插桩、符号解析；真实转发源码已实现但不参与默认构建，桌面 stub 只验证 MoonBit 层契约与纯逻辑。
 
-### B# 基线事实表
+### B# 基线事实表（2026-11-17 核对，易变项按 2026-11-27 刷新）
 
 | # | 事实（已实现/缺口/漂移，含细节） | 证据位置（文件+函数/行段） |
 |---|---|---|
-| B1 | 已实现：公开面 = 1 个顶层 `pub fn`（`parse_maps`）、`PtraceError` 12 变体 + `to_repr`、4 个 `pub(all)` struct + 1 个 enum、1 个 `#external` 类型 `TraceeRaw`、2 个类型别名、`MemoryView` trait、`Target` 8 方法 | `pkg.generated.mbti` L9–87 |
+| B1 | 已实现：公开面 = 2 个顶层 `pub fn`（`parse_maps`、`parse_maps_limited`）、`PtraceError` 12 变体 + `to_repr`、4 个 `pub(all)` struct + 1 个 enum、1 个 `#external` 类型 `TraceeRaw`、2 个类型别名、`MemoryView` trait、`Target` 8 方法 | `pkg.generated.mbti` L9–11 及全文 |
 | B2 | 漂移（API 索引）：README §3 索引漏 `MemoryView` trait、`TraceeRaw` 外部类型、`Address`/`Pid` 别名、`PtraceError::to_repr`；自称「自动抽取 pub 声明行」但口径不完整 | README.md L30–47 ↔ `pkg.generated.mbti` L75–87 |
 | B3 | 已实测：错误变体逐个数清为 **12**（申报口径 12 一致）；测试显式簿记 **12/12**，每变体均有直接变体名断言，无死变体 | `ptrace_lite.mbt` L77–90；`pkg.generated.mbti` L13–26；`*_test.mbt` / `*_wbtest.mbt` 变体名 Grep |
 | B4 | 已实测：测试 **49/49**，文件分布 `access_plan_wbtest` 11 + `errno_map_wbtest` 7 + `ptrace_lite_failclosed_test` 5 + `ptrace_lite_segment_test` 3 + `ptrace_lite_test` 11 + `ptrace_lite_wbtest` 7 + `cmd/main/cli_wbtest` 5；`#skip` 全仓 0 条 | `moon test` 实跑；`grep -c '^test "'` 逐文件重数 |
 | B5 | 已实测：五门禁全绿，双快照 `moon info` 前后无 diff；CLI 冒烟（`--help`/缺命令/未知命令/缺参/attach 失败/非法读写）输出与退出码在测试内实跑 | 2026-11-17 五门禁实跑；`cmd/main/cli_wbtest.mbt` L104–123 |
-| B6 | 漂移（计数）：`git rev-list --count HEAD` = **15**，仓库外申报口径写 14；差异仅登记不回写 | 2026-11-17 `git rev-list --count HEAD` |
+| B6 | 计数口径：提交数随仓库演进，不作为能力或验收基线；需要时按当时 `git rev-list --count HEAD` 实测登记，不在文档中固定 | git 实测 |
 | B7 | 已实现：零第三方依赖；仅 `stub/ptrace_stub.c` 以 libc + 运行时头实现 7 个 shim；无 `tests/fixtures` 目录（测试为内嵌文本 + 程序化构造）；无模型/第三方二进制入库 | `moon.mod`；目录实测；`stub/ptrace_stub.c` L1–40 |
 | B8 | 已实现（F1）：`parse_maps` 纯函数按空白分隔字段、perms 恰 4 字符 `[r-][w-][x-][ps]`、地址严格递增、dev `hex:hex` 校验后原文保留、inode 十进制带溢出防护、路径可含空格；结果按 `(start,end)` 升序；畸形行 `MapsParseFailed(行号,原因)`，末行换行空段忽略 | `maps_parser.mbt` L15–264；`ptrace_lite_test.mbt` L160–321 |
 | B9 | 已实现（F2）：`Target.state` 为私有可变字段 + 只读访问器；`ensure_open` 只允许 `Attached`/`Stepping`；`detach` 是唯一释放点，重复调用 `NotAttached`，释放失败进入 `Failed` | `ptrace_lite.mbt` L65–72；`target.mbt` L73–78、L305–317 |
@@ -44,8 +44,8 @@
 | B13 | 已实现（F6）：状态码双通道：stub 合成码 `-1..-999` 与真实通道 `-1000-errno`；errno 分类覆盖 ESRCH/ENOENT/EPERM/EACCES/EFAULT/EIO/ENOSYS/EINTR/EBUSY/ECHILD/EINVAL；`EPERM/EACCES` 统一 `AttachDenied` 并列出候选原因，`EINTR` 显式报错不静默重试 | `errno_map.mbt` L1–385；`errno_map_wbtest.mbt` 7 例 |
 | B14 | 已实现（F7）：7 个 `mb_ptrace_*` 均为包私有 `extern "C"`；`read_mem`/`write_mem`/`read_maps` 带 `#borrow` 所有权标注；`read_maps` 为 snprintf 语义（capacity=0 探测、返回所需长度），文本包为 `<maps>\n__tasks__\n<tasks>` | `ptrace_lite.mbt` L103–155；`target.mbt` L81–146；`stub/ptrace_stub.c` L9–39 |
 | B15 | 已实现（F8）：CLI 五子命令 `attach/maps/read/write/step` + `--help`；退出码 0 成功 / 1 `PtraceError` / 2 用法错误；地址支持 `0x`/裸十六进制、字节串可含空白；13 条退出码断言含失败后再用无句柄泄漏 | `cmd/main/main.mbt` L19–37、L295–430；`cmd/main/cli_wbtest.mbt` L34–131 |
-| B16 | 已实现（F9 的事实面）：真实 libc 转发在当前仓库**未实现、未编译、未运行**；桌面 stub 以模拟 pid（4242/4243/7001/7002/7003）触发各路径，4200 系列仅模拟；仓库内不存在真实转发 C 文件 | `stub/ptrace_stub.c` L25–37；目录实测；README.md L19–22 |
-| B17 | 缺口（F9「后续」逐项核对）：真实 `ptrace`/`process_vm_*`/`waitpid` 转发与设备实测、多线程 attach、隐式 `mprotect`、内核差异降级、CLI 真实设备 E2E 均未实现；仓库外申报口径与 README 一致 | README.md L59–63；`pkg.generated.mbti` 无相关新增声明；目录实测 |
+| B16 | 已实现但未验证：`native/ptrace_real.c` 已实现 7 个 `mb_ptrace_*` 真实转发符号及 errno 通道；默认构建仍使用桌面 stub。真实 C 文件未在 Linux 编译、未实测，不能表述为已跑通 | `native/ptrace_real.c` L71–142、L262–285；`stub/ptrace_stub.c` L25–37；README §1/§2/§6 |
+| B17 | 缺口（合并 B16 的真实链路风险）：Linux 主机编译/运行、Linux/Android 设备轮、多线程 attach、隐式 `mprotect`、内核差异降级与 CLI 真实设备 E2E 均未验证；不再重复登记「真实转发未实现」 | `tools/real-runner.sh`；`native/README-REAL.md`；W5 M5-3 |
 | B18 | 漂移（自包含）：源码注释引用了两个兄弟模块名作为「非目标」说明（分别涉及符号解析与插桩）；本仓库无对应 import，假定外部代码可访问，违反模块自包含约束（仅注释层） | `ptrace_lite.mbt` L9 |
 | B19 | 漂移（引用实存性）：源码/测试/C stub 共 8 处引用本仓库内不存在的文档：设计约束文档 3 处、API 文档 4 处、API 冻结决策文档 1 处（README 已用「原」字承认规格搬迁，但代码/C 注释仍指向旧路径） | `access_plan.mbt` L9；`target.mbt` L366；`ptrace_lite.mbt` L160；`ptrace_lite_test.mbt` L5/L58；`stub/ptrace_stub.c` L7/L12；README.md L28 |
 | B20 | 口径待调整：README L4 称「唯一说明文档」；本轮 docs 交付后须改为「唯一入口文档」并加索引 | README.md L4；本轮交付物 |
@@ -59,14 +59,14 @@ F# → B# 覆盖：F1→B8/B22；F2→B9/B21；F3→B10；F4→B11；F5→B12；
 
 **对历史口径的修正**（以 2026-11-17 实测为准）：
 
-1. 提交数：仓库外申报口径 14 → 实测 **15**（B6；不回写仓库外材料）。
-2. 测试 **49/49**、错误变体 **12**、零 `#skip`、双快照无漂移均实测成立（B3/B4/B5）。
+1. 提交数属于易变运维信息，不作为能力或验收基线，不登记固定值（B6）。
+2. 开发前测试 **49/49**、错误变体 **12**、源码零 `#skip`、双快照无漂移均实测成立（B3/B4/B5）；2026-11-27 默认 stub 测试为 66/66。
 3. README API 索引不完整：漏 trait、外部类型、两个别名与 `to_repr`（B2）。
 4. 源码注释与 C stub 仍引用不存在的旧文档路径（B19）；README「唯一说明文档」在 docs 交付后失效（B20）。
-5. 「真实链路未实现/未编译/未运行」经目录与 stub 实测确认（B16/B17），不得表述为已跑通。
+5. 真实转发源码已实现，但 Linux 未编译、未实测；脚本层 SKIPPED 与源码 `#skip` 分列（B16/B17）。
 6. 新发现两处此前未登记缺口：attach 句柄探测失败未释放（B21）、`parse_maps` 输入无界（B22）。
 
-**2026-11-27 交付后状态**：B2/B18/B19/B20 由 W1 关闭；B21 由 W3 关闭；B22 由 W6 提供有界替代入口（旧 `parse_maps` 冻结不变）；B6 仅登记不回写。B16/B17（真实链路未编译/未实测）仍成立，W5 M5-3 待设备。
+**2026-11-27 交付后状态**：B2/B18/B19/B20 由 W1 关闭；B21 由 W3 关闭；B22 由 W6 提供有界替代入口（旧 `parse_maps` 冻结不变）；B6 不作为固定基线。B16/B17 统一为「真实转发源码已实现，Linux 未编译/未实测」；W5-A 已裁决，M5-1/2 源码完成，M5-3 设备轮待配置。
 
 ## 1. 硬约束（每个工作包都必须满足）
 
@@ -92,12 +92,12 @@ F# → B# 覆盖：F1→B8/B22；F2→B9/B21；F3→B10；F4→B11；F5→B12；
 | F6 错误分类 | ✓ 12 变体 + 双状态通道（B13/B3） | ◐ Err/None 降级，非 errno 分类 | ◐ C 返回值/错误码 | ✗ 手工 errno | ◐ 人读错误 | ◐ io::Error |
 | F7 可桌面验证的 stub | ✓ 7 shim + 模拟 pid（B14/B16） | ✓ native 无主机依赖的降级策略 | ✗ 需真实系统 | ◐ 需 Linux | ✗ 需真实进程 | ✓ 只读可测 |
 | F8 CLI 契约 | ✓ 5 子命令 + 0/1/2（B15） | ✗ 库 | ◐ 工具形态各异 | ✗ | ✓ 命令丰富 | ✗ |
-| F9 真实内核链路 | ✗ 明确未实现（B16/B17） | ✓ 进程控制 API 可用 | ✓ 真实 ptrace/process_vm | ✓ 真实 | ✓ 真实 | ✓ 只读真实 |
+| F9 真实内核链路 | ◐ 源码已实现；Linux 未编译/未实测（B16/B17） | ✓ 进程控制 API 可用 | ✓ 真实 ptrace/process_vm | ✓ 真实 | ✓ 真实 | ✓ 只读真实 |
 
 - 证据等级：MoonBit 生态候选的 API 面与 `native` 限定 [仅据本轮 mooncakes 包页核验]（版本/star/维护状态 [需联网核实]）；`ptrace(2)`/`process_vm_readv(2)` 的语义与权限约束、`ptrace_scope` 与 CAP_SYS_PTRACE 讨论 [已知常识]（内核版本差异 [需联网核实]）；libmem 的 Linux 实现结构来自本轮公开文档镜像 [需联网核实]；GDB/LLDB 能力 [已知常识]；Python 无标准 ptrace 库、多为 ctypes 封装 [需联网核实]。本模块全部列来自 2026-11-17 源码实测 [仅据本项目文档]。
 - 最接近 1–3 名与重叠度：**同生态系统信息库**（进程枚举/信号/等待，重叠在「进程可观测面」，但无 attach/内存读写/errno 分类）；**libmem**（重叠最高：attach + 内存读写 + 线程枚举 + 页保护，但它是真实系统库且依赖 C/C++ 工具链）；**raw ptrace/ctypes**（控制权等价但无值契约、无 stub 可测层）。
 - 差异化判断：本模块是「**契约先行、事实分层**」路线：先用桌面 stub 把状态机、分段计划、错误分类和 CLI 契约全部锁进纯 MoonBit 测试面，再把真实内核实现留作同 ABI 的替换点。组合语义（MoonBit + native + 私有 shim + stub 可验证 + 12 类错误）在调研渠道内未见同类。
-- 缺失能力清单：已声明非目标 = 真实转发/设备实测/多线程停止/回调插桩/符号解析/隐式 mprotect；真缺口 = attach 探测失败释放（B21）、`parse_maps` 无界（B22）、文档与注释漂移（B2/B18/B19/B20）。
+- 缺失能力清单：已声明非目标 = Linux/Android 设备实测/多线程停止/回调插桩/符号解析/隐式 mprotect；真缺口 = attach 探测失败释放（B21，已由 W3 关闭）、`parse_maps` 无界（B22，已由 W6 提供有界入口）、文档与注释漂移（B2/B18/B19/B20，已由 W1 关闭）；真实转发源码已实现，剩余缺口为 Linux 编译/实测与 M5-3 设备轮（B16/B17）。
 
 ## 3. 边界裁决（P3 结论）
 
@@ -107,7 +107,7 @@ F# → B# 覆盖：F1→B8/B22；F2→B9/B21；F3→B10；F4→B11；F5→B12；
 
 | 灰区 | 判据结论 | 裁决 | 落点（W#） |
 |---|---|---|---|
-| G1 桌面 stub vs 真实转发 | 界内当前面：stub 是可测事实源；真实链路是同 ABI 替换点（B16） | 冻结 7 shim ABI 与公开 API；归属声明「stub 事实 ≠ 内核事实」；真实转发列为须裁决大工程 | W5（A 已落地 M5-1/2）、W2（golden 锁） |
+| G1 桌面 stub vs 真实转发 | 界内当前面：stub 是可测事实源；真实转发源码已实现（B16），Linux/设备事实尚未验证 | 冻结 7 shim ABI 与公开 API；归属声明「stub 事实 ≠ 内核事实」；真实转发按 W5-A 收口编译与设备实测 | W5（A 已裁决，M5-1/2 源码完成）、W2（golden 锁） |
 | G2 `parse_maps` 与通用文本解析库 | 界内：maps 语义是本库职责 | 冻结现有签名与错误行号口径；无界输入走新函数防火墙，不改旧函数 | W6 |
 | G3 跨页分段与真实页大小校准 | 界内纯逻辑（4 KiB 保守切分）；`sysconf(_SC_PAGESIZE)` 校准界外（shim/设备轮） | 冻结计划口径与 65,536 段上限；校准结论只进新实现，不反改旧计划 | W2、W5 |
 | G4 `MemoryView` 与多后端切换 | 界内契约、界外实现（组合根持有后端） | 冻结 trait；后端注入一致性用本地替身验证，真实第二后端缺失显式 SKIPPED | W2 |
@@ -169,14 +169,14 @@ F# → B# 覆盖：F1→B8/B22；F2→B9/B21；F3→B10；F4→B11；F5→B12；
 
 ### W5 真实 libc 转发与设备轮（裁决 A 已落地 M5-1/2，P2/XL）
 
-**目标**：在 E5 解禁后于同 ABI 内实现 7 个 shim 的真实 `ptrace`/`process_vm_*`/`waitpid` 转发（B16/B17），并完成 Linux/Android 设备实测。
+**目标**：验证并收口已实现的 7 个 shim 真实 `ptrace`/`process_vm_*`/`waitpid` 转发（B16），完成 Linux 主机编译/运行与 Linux/Android 设备实测（B17）。
 **非目标**：不改 MoonBit 公开面与 12 变体；不引入第三方调试器/devkit；不把设备样本入库；不自动 `mprotect`。
 **须裁决选项**：
-- **A（推荐，2026-11-17 采纳；M5-1/2 已落地，M5-3 需用户确认设备与权限条件）**：分里程碑实施——M5-1 仅在 Linux 主机实现 attach/detach/step + errno 通道并用黄金 errno 矩阵验证；M5-2 接 `process_vm_readv/writev` 与 4 KiB 分段；M5-3 设备轮（SELinux/`ptrace_scope`/W^X 降级决策逐项实测）；每里程碑独立五门禁 + 止损条件，任一里程碑失败即停在 stub 路线。需要用户提供可合法使用的 Linux/Android 设备与授权范围。
-- **B（零成本降级）**：保持当前 stub + 规格声明，真实转发继续列为未实现/待排期；测试文档 L3/R 全标「未实现」，不产生任何"已跑通"表述。
+- **A（推荐，2026-11-17 采纳；M5-1/2 源码已实现，M5-3 需用户确认设备与权限条件）**：分里程碑实施——M5-1 源码实现 attach/detach/step + errno 通道；M5-2 源码接入 `process_vm_readv/writev` 与 4 KiB 分段；两者尚未在 Linux 编译/实测。M5-3 设备轮（SELinux/`ptrace_scope`/W^X 降级决策逐项实测）仍待配置；每里程碑独立五门禁 + 止损条件，任一里程碑失败即停在 stub 路线。需要用户提供可合法使用的 Linux/Android 设备与授权范围。
+- **B（未采纳，历史降级）**：保持 stub + 规格声明；该选项提出时真实转发尚未实现，现源码已落地，不再作为现状声明。
 - **C（不推荐）**：引入第三方库/devkit 或仓库外二进制以求快速落地——触碰零依赖与许可红线，除非用户另行裁决四件例外，否则不执行。
-**实现要点（A）**：新增 C 文件仅实现既有 7 符号，按构建条件选择 stub/real；`-1000-errno` 通道是唯一真实错误编码；多线程 attach 停止语义、ARM64 指令边界与 `mprotect` 策略须在对应里程碑单独登记 `[仍需实测]`，未实测项不得以结论形式写入 README。
-**验收**：T-W5-1（裁决 A）每里程碑五门禁绿 + stub 侧旧用例零改动；T-W5-2（裁决 A）errno 矩阵在真实 Linux 与 stub 输出同变体分类；T-W5-3（裁决 A）设备报告含哈希/日期/内核版本与 SKIPPED 项；T-W5-4（裁决 B）README 与测试文档维持未实现声明。
+**实现要点（A）**：`native/ptrace_real.c` 已实现既有 7 符号，按构建条件选择 stub/real；`-1000-errno` 通道是唯一真实错误编码；多线程 attach 停止语义、ARM64 指令边界与 `mprotect` 策略须在对应里程碑单独登记 `[仍需实测]`，未实测项不得以结论形式写入 README。
+**验收**：T-W5-1（裁决 A）每里程碑五门禁绿 + stub 侧旧用例零改动；T-W5-2（裁决 A）errno 矩阵在真实 Linux 与 stub 输出同变体分类；T-W5-3（裁决 A）设备报告含哈希/日期/内核版本与脚本层 SKIPPED 项；T-W5-4（裁决 B，未采纳/历史）仅存档当时的降级验收口径，不作为现状。
 
 ### W6 `parse_maps` 资源上界防火墙（P2/S）
 
@@ -198,7 +198,7 @@ M0（第1日）   W1 漂移清理与自包含（零风险文档/注释）—— 
 M1            W3 生命周期与资源释放加固（安全缺口，行为增强例外）—— 已交付 2026-11-27
 M2            W2 纯逻辑 golden + W4 CLI 冒烟脚本（高价值低成本）—— 已交付 2026-11-27
 M3            W6 parse_maps 有界防火墙（新函数，纯加法）—— 已交付 2026-11-27
-M4（已裁决）  W5 真实 libc 转发：M5-1/2 源码已落地；M5-3 设备轮待配置（SKIPPED）
+M4（已裁决）  W5 真实 libc 转发：M5-1/2 源码已实现；Linux 未编译/未实测；M5-3 设备轮待配置（脚本层 SKIPPED）
 ```
 
 排序判据：先零风险文档、再安全缺口、再高价值低成本、最后大工程与须裁决项；每包独立提交、独立过五门禁。W1/W2/W3/W4/W6 已按 M0→M3 顺序独立提交并通过五门禁；W5 已于 2026-11-17 裁决采纳 A，M5-1/2 源码落地但未在 Linux 编译，M5-3 仍为未实测的待配置设备轮。
@@ -215,7 +215,7 @@ M4（已裁决）  W5 真实 libc 转发：M5-1/2 源码已落地；M5-3 设备�
 
 - [x] 新增 API 与 mbti 草案一致（偏差回写本文）；零新增错误变体（W6 `parse_maps_limited`，2026-11-27）
 - [x] 快照 diff 纯加法（或空），CHANGELOG 已登记（W6 快照 +2/−0）
-- [x] W1–W4/W6 的 `T-W*-*` 验收全绿；`T-W5-*` 仍待设备轮（不计通过）；`#skip` 显式标注原因、不计通过
+- [x] W1–W4/W6 的 `T-W*-*` 验收全绿；`T-W5-*` 仅 M5-1/2 源码完成，Linux 编译/实测与 M5-3 设备轮未通过；源码零 `#skip`，`tools/real-runner.sh` 的脚本层 SKIPPED 单列且不计通过
 - [x] 五门禁全绿；CLI 输出/退出码契约零意外漂移（2026-11-27 clean 重建实跑）
 - [x] 防火墙回归：新函数/新包合入后旧 API 在既有语料上输出逐字节不变、旧用例零改动全绿（W1/W4 纯文档脚本包以旧用例零改动全绿为准）
 - [x] 畸形输入（无界文本、负长度、地址溢出、非法状态）无 panic、无句柄泄漏（W3/W6 + L1 扫描）
@@ -227,8 +227,7 @@ M4（已裁决）  W5 真实 libc 转发：M5-1/2 源码已落地；M5-3 设备�
 
 | 风险 | 等级 | 缓解 |
 |---|---|---|
-| stub 语义被误当作真实内核能力 | 高 | W1/W2 冻结归属声明与 golden；W5 未裁决前 README 保持「未实现/未编译/未运行」 |
-| 真实转发改动 shim ABI 牵连公开面 | 高 | 7 符号签名与 `-1000-errno` 通道冻结；W5 仅在 ABI 内实现，快照门禁拦截任何漂移 |
+| stub 语义被误当作真实内核能力，或真实转发改动 shim ABI | 高 | 默认构建保持 stub；W5-A 源码已实现但 Linux 未编译/未实测；7 符号签名与 `-1000-errno` 通道冻结，快照门禁拦截公开面漂移，设备轮结论单列 |
 | attach 探测失败资源泄漏在真实路径被放大 | 中 | W3 先修 MoonBit 层释放分支，W5 各里程碑复验 |
 | `parse_maps` 无界输入导致内存放大 | 中 | W6 新函数上界防火墙 + 截断/变异扫描；旧函数冻结 |
 | 设备轮权限/SELinux/W^X 结论不确定 | 高 | W5 分里程碑 + `[仍需实测]` 登记 + 显式 SKIPPED，不猜测结论 |
