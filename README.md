@@ -1,7 +1,8 @@
 # ptrace_lite · 轻量进程控制
 
 > 独立发布单元 ｜ L2 动态验证 ｜ `preferred_target = native` ｜ Apache-2.0
-> 状态：`moon test` **49/49** 通过（2026-11-27 本机实测，native 默认目标，0 条 `#skip`）；本文件是本仓库**唯一入口文档**。
+> 状态：`moon test` **62/62** 通过（2026-11-27 本机实测，native 默认目标，0 条 `#skip`）；本文件是本仓库**唯一入口文档**。
+> CLI 冒烟 `tools/smoke-cli.sh` 15/15 场景通过（stdout 逐字节黄金 + 退出码 0/1/2 契约）；`tools/verify.sh` 串五门禁与引用实存性扫描。
 > 公开 API 以 `pkg.generated.mbti` 为准（由 `moon info` 生成，禁手工编辑）；加法性变更须登记簿记 + 快照审阅 + 快照门禁。
 
 **文档索引**
@@ -72,6 +73,7 @@ pub trait MemoryView {
 
 - `moon run cmd/main --target native -- <子命令>`；退出码 0=成功 / 1=运行失败 / 2=用法错误。
 - 复验：`moon clean` → `moon check --deny-warn` → `moon build` → `moon test` → `moon fmt --check` → `moon info` 后检查 `pkg.generated.mbti` 无意外 diff。
+- 脚本层：`bash tools/smoke-cli.sh`（L4 冒烟，缺失 native 产物时退出码 78 = SKIPPED）；`bash tools/verify.sh`（五门禁 + 引用实存性 + 冒烟）。
 - 本仓库为独立 Git 仓库，文档与 CI 均自包含，不依赖工作区其他目录。
 
 ## 6. 风险与未决
