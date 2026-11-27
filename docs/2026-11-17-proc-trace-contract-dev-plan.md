@@ -145,7 +145,7 @@ F# → B# 覆盖：F1→B8/B22；F2→B9/B21；F3→B10；F4→B11；F5→B12；
 **非目标**：不改 pub API；不引入真实系统调用；不把 stub pid 事实写成内核事实。
 **新增 API**：无。
 **实现要点**：
-- `tests/golden/`（确定性自产文本）覆盖：regular/含空格路径/Android 设备映射/CRLF/排序/畸形行六类 maps 输入；`plan_access` 覆盖跨页/对齐/零长度/负长度/溢出/超限六类；errno 通道覆盖 `-1000-errno` 与 `-1..-999` 两套，逐操作（attach/detach/step/proc/thread/read/write）断言变体与消息包含的关键标签。
+- 黄金语料（**2026-11-27 交付偏差**：实际内嵌于 `w2_golden_wbtest.mbt`，无 `tests/golden/` 磁盘资产，provenance 见测试文档 §3）覆盖：regular/含空格路径/Android 设备映射/CRLF/排序/畸形行六类 maps 输入；`plan_access` 覆盖跨页/对齐/零长度/负长度/溢出/超限六类；errno 通道覆盖 `-1000-errno` 与 `-1..-999` 两套，逐操作（attach/detach/step/proc/thread/read/write）断言变体与消息包含的关键标签。
 - 性质：解析同一文本双次结果逐字段相等；分段首尾相接且每段不跨 4 KiB 页；分段长度和 = 请求长度；`MemoryView` 与 `Target` 同名方法结果逐字节相等；`step` → `detach` → 再读写必 `NotAttached`。
 - CLI 输出黄金：五子命令 stdout 与 0/1/2 退出码逐字节锁定；错误路径 stderr 文案冻结。
 - 错误簿记门禁化：§6.2 的 12 变体与测试代码双向核对；脚本层 `tools/verify.sh` 串五门禁 + golden + 引用扫描；无 oracle 时显式 SKIPPED。

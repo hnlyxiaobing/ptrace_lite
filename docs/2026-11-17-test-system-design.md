@@ -210,6 +210,8 @@ W5-A 已裁决：M5-1/2 仅登记为「源码已落地、未实测」，M5-3 保
 
 记录行/JSON 契约冻结口径：`attach pid=<n> state=<S>` / `detach pid=<n>` / `maps` 逐行 `<start>-<end> <perms> offset=<hex> dev=<dev> inode=<n> path=<p>` / `read … hex=…` / `write … bytes=<n> hex=…` / `step pid=<n> state=<S>`；变更即破坏。退出码矩阵 0=成功 / 1=`PtraceError` / 2=用法错误，逐例断言；脚本层 78 为 SKIPPED 独立口径。
 
+T-W2-4 当前覆盖边界：stdout 与退出码已逐字节冻结；**stderr 文案尚未逐字节冻结**（仅由退出码与 `PtraceError` 变体断言间接覆盖），记为剩余项，不冒充已完成。
+
 ## 8. L5 元契约门禁
 
 1. 快照门禁：`moon info` + `git diff --exit-code -- pkg.generated.mbti cmd/main/pkg.generated.mbti`（纯加法）。
