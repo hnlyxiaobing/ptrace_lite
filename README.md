@@ -1,8 +1,18 @@
 # ptrace_lite · 轻量进程控制
 
 > 独立发布单元 ｜ L2 动态验证 ｜ `preferred_target = native` ｜ Apache-2.0
-> 状态：`moon test` **49/49** 通过（2026-11-11 本机实测）；本文件是本仓库**唯一**说明文档。
+> 状态：`moon test` **49/49** 通过（2026-11-27 本机实测，native 默认目标，0 条 `#skip`）；本文件是本仓库**唯一入口文档**。
 > 公开 API 以 `pkg.generated.mbti` 为准（由 `moon info` 生成，禁手工编辑）；加法性变更须登记簿记 + 快照审阅 + 快照门禁。
+
+**文档索引**
+
+| 文档 | 用途 |
+|---|---|
+| `README.md`（本文） | 唯一入口：定位、边界、API 索引、复验命令 |
+| `docs/2026-11-17-proc-trace-contract-dev-plan.md` | 工作包（W1–W6）、里程碑与 DoD |
+| `docs/2026-11-17-test-system-design.md` | 测试分层 L0–L5/R、验收 ID `T-W*-*`、覆盖矩阵 |
+| `docs/CHANGELOG.md` | 每包变更簿记（新增 pub / 快照结论 / 测试增量） |
+| `native/README-REAL.md` | 真实 libc 转发层（W5-A M5-1/2 源码）与未实测登记 |
 
 ## 1. 定位与边界
 
@@ -25,12 +35,14 @@
 
 - 选轻量路线作为 frida 的更小互斥备选；无回调设计，避免被钩线程执行 MoonBit 闭包。
 - 只缓存必要状态；`preferred_target = native`；`Target.state` 私有化以收紧公开面。
-- 真实转发层规格（原 `docs/FORWARDING.md`）要点：7 个 shim 符号与签名不变、公开 API/快照不变；跨页读写按 4 KiB 分段；`mprotect` 写入策略与 `waitpid` 细节、SELinux/`ptrace_scope`/W^X 降级决策全部 `[仍需实测]`，设备轮验证清单未执行。
+- 真实转发层规格见 `native/README-REAL.md`：7 个 shim 符号与签名不变、公开 API/快照不变；跨页读写按 4 KiB 分段；`mprotect` 写入策略与 `waitpid` 细节、SELinux/`ptrace_scope`/W^X 降级决策全部 `[仍需实测]`，设备轮验证清单未执行。
 
-## 3. 公开 API 索引（自动抽取 `pkg.generated.mbti` 的 `pub` 声明行；完整字段见快照）
+## 3. 公开 API 索引（逐条对应 `pkg.generated.mbti` 的全部 `pub` 声明；完整字段见快照）
 
 ```text
 pub fn parse_maps(String) -> Array[MemoryRegion] raise PtraceError
+pub suberror PtraceError {  // 12 变体，见快照
+pub fn PtraceError::to_repr(Self) -> @debug.Repr
 pub(all) struct MemoryProtection {
 pub(all) struct MemoryRegion {
 pub(all) struct Target {
@@ -42,8 +54,14 @@ pub fn Target::state(Self) -> TargetState
 pub fn Target::step(Self) -> Unit raise PtraceError
 pub fn Target::threads(Self) -> Array[ThreadInfo] raise PtraceError
 pub fn Target::write_bytes(Self, UInt64, Bytes) -> Unit raise PtraceError
+pub impl MemoryView for Target
 pub(all) enum TargetState {
 pub(all) struct ThreadInfo {
+#external
+pub type TraceeRaw
+pub type Address = UInt64
+pub type Pid = Int32
+pub trait MemoryView {
 ```
 
 ## 4. 依赖、平台与许可
@@ -59,5 +77,5 @@ pub(all) struct ThreadInfo {
 ## 6. 风险与未决
 
 - E5：非 Windows 平台 + W^X / SELinux `untrusted_app` / `ptrace_scope` 的实际限制未实测。
-- 真实 libc 转发层是规格而非实现；若长期不排期，该规格只有待办价值。
+- 真实 libc 转发层：`native/ptrace_real.c` 源码已落地（W5-A M5-1/2），但**未在 Linux 主机编译、未实测**；M5-3 设备轮未配置。不得表述为已跑通。
 

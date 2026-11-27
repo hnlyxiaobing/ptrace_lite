@@ -1,0 +1,12 @@
+# 文本源与清单统一 LF，避免 Windows 主机 core.autocrlf 与 moon fmt 互相改写。
+*.mbt      text eol=lf
+*.mbt.md   text eol=lf
+*.mbti     text eol=lf
+moon.mod   text eol=lf
+moon.pkg   text eol=lf
+*.md       text eol=lf
+*.c        text eol=lf
+*.h        text eol=lf
+*.sh       text eol=lf
+*.yml      text eol=lf
+.gitignore text eol=lf

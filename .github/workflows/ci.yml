@@ -113,7 +113,7 @@ jobs:
           set -euo pipefail
           moon info
           if ! git diff --exit-code -- pkg.generated.mbti cmd/main/pkg.generated.mbti; then
-            echo "::error::Gate 5/5 failed: pkg.generated.mbti snapshot out of sync with sources. Run 'moon info' locally and commit the regenerated snapshot together with the API change (additive changes also require a regenerated snapshot and an API-change note in this repository's docs/API.md)."
+            echo "::error::Gate 5/5 failed: pkg.generated.mbti snapshot out of sync with sources. Run 'moon info' locally and commit the regenerated snapshot together with the API change (additive changes also require a regenerated snapshot, a README.md §3 API index update and an entry in docs/CHANGELOG.md)."
             exit 1
           fi
           echo "Gate 5/5 OK: snapshot in sync (pkg.generated.mbti + cmd/main/pkg.generated.mbti)"

@@ -4,12 +4,12 @@
  * ！！重要标注：本文件是「桌面 stub」实现，真实 libc 转发留待 Linux / 设备阶段。
  * 它用可移植 C 代码模拟 tracee 句柄、内存页与 /proc 文本，使
  * moon build / moon test 在 Windows + MSVC 主机上真实编译、链接、运行。
- * 语义与 docs/API.md 一致；attach 的可失败路径通过模拟 pid 参数触发。
+ * 语义与 `pkg.generated.mbti` / `README.md` §1 一致；attach 的可失败路径通过模拟 pid 参数触发。
  *
  * 内部 shim 协议（与 MoonBit 侧 glue 共享，非公开 API）：
  *   - 返回值 0 或正数 = 成功（读写字节数 / 文本所需长度 / 线程数）。
  *   - 返回值负数 = 失败类别（语义标签，非 -errno 数值；真实路径须用
- *     -1000 - errno 通道，见 errno_map.mbt / FORWARDING.md §1.2）：
+ *     -1000 - errno 通道，见 errno_map.mbt / native/README-REAL.md 的「状态码」条）：
  *       -1 通用失败        -2 无此进程(语义 ESRCH)   -3 权限拒绝(语义 EPERM/EACCES)
  *       -4 SELinux 拒绝     -5 内核不支持(语义 ENOSYS) -6 已被本 tracer attach(语义 EBUSY)
  *       -7 参数/地址非法(语义 EINVAL) -8 句柄为空或已失效

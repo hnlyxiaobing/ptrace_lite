@@ -6,7 +6,7 @@
 /// C shim 实现见 `stub/ptrace_stub.c`（桌面 stub，真实 libc 转发留待 Linux / 设备阶段）。
 ///
 /// 边界：只做 attach / maps / peek-poke / 单步 / 线程枚举。
-/// 不做符号解析（配 `dwarfscope`）、不做指令级 inline hook（与 frida_gum_ffi 互为备选）。
+/// 不做符号解析、不做指令级 inline hook；需要这些能力的上层由组合根自行选择。
 /// 平台约束：仅 `native` 目标，Linux / Android；Android SELinux 与 ptrace_scope 需实测。
 
 ///|
@@ -157,4 +157,5 @@ extern "C" fn mb_ptrace_task_count(pid : Int32) -> Int32 = "mb_ptrace_task_count
 ///|
 /// ---- MoonBit 侧公开 API ----
 /// `Target::{attach,maps,read_bytes,write_bytes,step,threads,detach}` 实现见 `target.mbt`；
-/// `parse_maps` 实现见 `maps_parser.mbt`。签名与文档契约见 `docs/API.md`。
+/// `parse_maps` 实现见 `maps_parser.mbt`。签名与文档契约以 `pkg.generated.mbti`
+/// 与 `README.md` §3 API 索引为准。
