@@ -62,3 +62,17 @@ test "fail-closed: failed attach leaves no handle behind" {
   assert_true(attached is @ptrace_lite.TargetState::Attached)
   assert_true(t.state() is @ptrace_lite.TargetState::Detached)
 }
+
+///|
+/// 句柄探测失败也必须释放句柄（T-W3-1/T-W3-2）。
+/// 4244 的首次 attach 返回一个探测不可用的句柄；若失败路径未 detach，
+/// 该句柄保持 alive，第二次 attach 会因「已 attach」再次失败。
+test "fail-closed: attach handle-probe failure releases the handle" {
+  let e = expect_ptrace_error(() => ignore(@ptrace_lite.Target::attach(4244)))
+  assert_true(e is @ptrace_lite.PtraceError::AttachDenied(4244, _))
+  // 释放生效后，同一 pid 的第二次 attach 走正常成功路径。
+  let t = @ptrace_lite.Target::attach(4244)
+  assert_true(t.state() is @ptrace_lite.TargetState::Attached)
+  t.detach()
+  assert_true(t.state() is @ptrace_lite.TargetState::Detached)
+}

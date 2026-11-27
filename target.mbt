@@ -210,7 +210,7 @@ pub fn Target::state(self : Target) -> TargetState {
 ///|
 /// attach 到目标进程并停住所有线程。
 ///
-/// - 获取资源：C 侧 tracee 句柄；失败时不持有任何资源。
+/// - 获取资源：C 侧 tracee 句柄；句柄有效性探测失败时立即释放，错误分类保持原样。
 /// - 错误：`ProcessNotFound` / `AttachDenied` / `SelinuxDenied` /
 ///   `UnsupportedKernel` / `AlreadyAttached`，经由就绪性探测映射 C 状态码。
 /// - 线程：单线程控制模型；`Target` 非线程安全，跨线程使用须由调用方串行化。
@@ -228,6 +228,9 @@ pub fn Target::attach(pid : Pid) -> Target raise PtraceError {
   // 3) 句柄有效性探测：零长度读无副作用；空句柄返回 -8。
   let handle_probe = mb_ptrace_read_mem(handle, 0, empty, 0)
   if handle_probe < 0 {
+    // fail-closed：句柄已取得但不可用，必须立即释放，避免真实转发路径遗留内核资源。
+    // 释放自身的返回码不影响错误分类：仍以原探测错误为准（不叠加新变体）。
+    ignore(mb_ptrace_detach(handle))
     raise attach_error_from_status(pid, handle_probe, "attach handle probe")
   }
   Target::{ pid, handle, state: TargetState::Attached, }

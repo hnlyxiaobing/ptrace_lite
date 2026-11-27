@@ -26,6 +26,9 @@
  *   4242  正常可 attach 的 tracee（2 线程、4 个模拟内存区）
  *   4243  正常可 attach 的多页 tracee（1 线程、1 个三页区 0x40000-0x43000，
  *         用于端到端验证跨页分段拼接；与 4242 的 fixture 互不影响）
+ *   4244  一次性「attach 成功但句柄探测失败」注入器（W3 资源释放回归）：
+ *         首次 attach 返回的句柄在零长度探测时返回 -8，用于验证 MoonBit 层
+ *         探测失败路径会立即 detach；预算耗尽后同一 pid 可正常 attach。
  *   7001  存在但 SELinux 拒绝
  *   7002  存在但内核不支持
  *   7003  存在但 ptrace/proc 权限拒绝
@@ -59,6 +62,7 @@
 /* ---- 模拟 pid ---- */
 #define SIM_PID 4242
 #define SIM_MULTIPAGE_PID 4243
+#define SIM_PROBE_FAIL_PID 4244
 #define SIM_SELINUX_PID 7001
 #define SIM_KERNEL_PID 7002
 #define SIM_DENIED_PID 7003
@@ -137,10 +141,13 @@ static int sim_regions_for(int32_t pid, sim_region **out) {
 typedef struct {
   int32_t pid;
   int alive; /* 1 = 已 attach，0 = 已 detach（逻辑释放） */
+  int bad_handle; /* 1 = 句柄探测失败注入（仅 SIM_PROBE_FAIL_PID） */
 } sim_tracee;
 
 #define MAX_HANDLES 8
 static sim_tracee *g_handles[MAX_HANDLES];
+/* 4244 的坏句柄注入预算：仅第一次 attach 注入，用于验证失败路径确实释放。 */
+static int g_probe_fail_budget = 1;
 
 static sim_tracee *handle_lookup(void *handle) {
   if (handle == NULL) return NULL;
@@ -188,6 +195,8 @@ static int32_t sim_pid_status(int32_t pid) {
     return MB_OK;
   case SIM_MULTIPAGE_PID:
     return MB_OK;
+  case SIM_PROBE_FAIL_PID:
+    return MB_OK;
   case SIM_SELINUX_PID:
     return MB_ERR_SELINUX;
   case SIM_KERNEL_PID:
@@ -201,6 +210,18 @@ static int32_t sim_pid_status(int32_t pid) {
 
 /* ---- shim 实现 ---- */
 
+/* 取得槽位后装配句柄；4244 首次装配注入坏句柄（一次性预算）。 */
+static sim_tracee *sim_arm_handle(sim_tracee *t, int32_t pid) {
+  t->pid = pid;
+  t->alive = 1;
+  t->bad_handle = 0;
+  if (pid == SIM_PROBE_FAIL_PID && g_probe_fail_budget > 0) {
+    g_probe_fail_budget--;
+    t->bad_handle = 1;
+  }
+  return t;
+}
+
 void *mb_ptrace_attach(int32_t pid) {
   sim_init();
   if (sim_pid_status(pid) != MB_OK) return NULL;
@@ -209,20 +230,15 @@ void *mb_ptrace_attach(int32_t pid) {
    * 耗尽槽位（否则同一进程内第 9 次 attach 会假性失败为 AttachDenied）。
    * 死槽保留原指针，使 stale handle 仍能被 handle_lookup 判为失效。 */
   for (int i = 0; i < MAX_HANDLES; i++) {
-    if (g_handles[i] != NULL && !g_handles[i]->alive) {
-      g_handles[i]->pid = pid;
-      g_handles[i]->alive = 1;
-      return (void *)g_handles[i];
-    }
+    if (g_handles[i] != NULL && !g_handles[i]->alive)
+      return (void *)sim_arm_handle(g_handles[i], pid);
   }
   for (int i = 0; i < MAX_HANDLES; i++) {
     if (g_handles[i] == NULL) {
       sim_tracee *t = (sim_tracee *)malloc(sizeof(sim_tracee));
       if (t == NULL) return NULL;
-      t->pid = pid;
-      t->alive = 1;
       g_handles[i] = t;
-      return (void *)t;
+      return (void *)sim_arm_handle(t, pid);
     }
   }
   return NULL;
@@ -239,6 +255,7 @@ int32_t mb_ptrace_read_mem(void *handle, uint64_t address, uint8_t *dst,
                            int32_t length) {
   sim_tracee *t = handle_lookup(handle);
   if (t == NULL) return MB_ERR_HANDLE;
+  if (t->bad_handle) return MB_ERR_HANDLE; /* 注入：句柄存在但不可用 */
   if (length < 0) return MB_ERR_INVAL;
   if (length == 0) return MB_OK;
   if ((uint64_t)length > (uint64_t)Moonbit_array_length(dst))
