@@ -262,3 +262,62 @@ pub fn parse_maps(text : String) -> Array[MemoryRegion] raise PtraceError {
   })
   regions
 }
+
+///|
+/// 有界版本：在解析前限制允许的行数（资源上界防火墙），语义与 `parse_maps`
+/// 一致，仅多一个行数上限。
+///
+/// - `max_lines <= 0` → `MapsParseFailed(0, "invalid line limit")`；
+/// - 有效行数超过 `max_lines` → `MapsParseFailed(max_lines + 1, "line limit exceeded")`，
+///   不返回部分结果；
+/// - 行末换行产生的末尾空段不计入行数。
+/// 旧 `parse_maps` 行为不变（本函数为纯加法入口）。
+pub fn parse_maps_limited(
+  text : String,
+  max_lines : Int32,
+) -> Array[MemoryRegion] raise PtraceError {
+  if max_lines <= 0 {
+    raise PtraceError::MapsParseFailed(0, "invalid line limit")
+  }
+  let regions : Array[MemoryRegion] = []
+  let lines = Array::from_iter(text.split("\n"))
+  let mut count = 0
+  for i in 0..<lines.length() {
+    let raw = lines[i].to_owned()
+    if i == lines.length() - 1 && raw == "" {
+      continue // 行末换行产生的末尾空段
+    }
+    count = count + 1
+    if count > max_lines {
+      raise PtraceError::MapsParseFailed(max_lines + 1, "line limit exceeded")
+    }
+    let chars = raw.to_array()
+    let mut end = chars.length()
+    while end > 0 {
+      let c = chars[end - 1]
+      if c == ' ' || c == '\t' || c == '\r' {
+        end = end - 1
+      } else {
+        break
+      }
+    }
+    if end == 0 {
+      raise PtraceError::MapsParseFailed(i + 1, "empty line")
+    }
+    regions.push(parse_maps_line(raw, chars, end, i + 1))
+  }
+  regions.sort_by(fn(a, b) {
+    if a.start < b.start {
+      -1
+    } else if a.start > b.start {
+      1
+    } else if a.end < b.end {
+      -1
+    } else if a.end > b.end {
+      1
+    } else {
+      0
+    }
+  })
+  regions
+}

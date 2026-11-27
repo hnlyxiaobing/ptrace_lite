@@ -1,6 +1,6 @@
 # ptrace_lite 进程控制契约开发文档
 
-> 建立：2026-11-17 ｜ 状态：待开发 ｜ 适用仓库：本仓库（独立自包含）
+> 建立：2026-11-17 ｜ 状态：W1/W2/W3/W4/W6 已交付（2026-11-27，66/66 + 冒烟 15/15）；W5 M5-3 待设备 ｜ 适用仓库：本仓库（独立自包含）
 > 配套文档：[2026-11-17-test-system-design.md](2026-11-17-test-system-design.md)（验收测试 ID `T-W*-*` 出自该文档）
 > 本文所有「现状」结论均为 2026-11-17 对本仓库源码的实测核对，非转述历史文档。
 > 五门禁 2026-11-17 实跑（开发前基线）：`moon check --deny-warn` 退出 0；`moon build` 退出 0（native 可执行文件产出）；`moon test` **49/49 通过、0 条 #skip**；`moon fmt --check` 退出 0；`moon info` 后 `git diff --exit-code -- pkg.generated.mbti cmd/main/pkg.generated.mbti` 退出 0（双快照零漂移）。工具链版本锁与 CI 断言一致，详见 CI 配置。

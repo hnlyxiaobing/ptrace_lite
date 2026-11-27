@@ -8,6 +8,8 @@ import {
 // Values
 pub fn parse_maps(String) -> Array[MemoryRegion] raise PtraceError
 
+pub fn parse_maps_limited(String, Int32) -> Array[MemoryRegion] raise PtraceError
+
 // Errors
 #derive(@debug.Debug)
 pub suberror PtraceError {

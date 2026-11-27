@@ -1,7 +1,7 @@
 # ptrace_lite · 轻量进程控制
 
 > 独立发布单元 ｜ L2 动态验证 ｜ `preferred_target = native` ｜ Apache-2.0
-> 状态：`moon test` **62/62** 通过（2026-11-27 本机实测，native 默认目标，0 条 `#skip`）；本文件是本仓库**唯一入口文档**。
+> 状态：`moon test` **66/66** 通过（2026-11-27 本机实测，native 默认目标，0 条 `#skip`）；本文件是本仓库**唯一入口文档**。
 > CLI 冒烟 `tools/smoke-cli.sh` 15/15 场景通过（stdout 逐字节黄金 + 退出码 0/1/2 契约）；`tools/verify.sh` 串五门禁与引用实存性扫描。
 > 公开 API 以 `pkg.generated.mbti` 为准（由 `moon info` 生成，禁手工编辑）；加法性变更须登记簿记 + 快照审阅 + 快照门禁。
 
@@ -22,6 +22,7 @@
 **能力**
 
 - `parse_maps` 纯函数（`/proc/<pid>/maps`）与 `Target` 八个方法
+- `parse_maps_limited` 有界入口（行数上限防火墙，旧 `parse_maps` 语义不变）
 - 7 个包私有 `mb_ptrace_*` shim；`PtraceError` 12 构造；状态通道 `-1000 - errno`
 - `access_plan` 跨页分段（保守 4 KiB、上限 65,536）与 `errno_map` 分类
 - `pub impl MemoryView for Target`；`Target.state` 私有 + `state()`；`detach` 幂等（`NotAttached`）
@@ -42,6 +43,7 @@
 
 ```text
 pub fn parse_maps(String) -> Array[MemoryRegion] raise PtraceError
+pub fn parse_maps_limited(String, Int32) -> Array[MemoryRegion] raise PtraceError
 pub suberror PtraceError {  // 12 变体，见快照
 pub fn PtraceError::to_repr(Self) -> @debug.Repr
 pub(all) struct MemoryProtection {
